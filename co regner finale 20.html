@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌍 CO₂ Regneren</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial,sans-serif;margin:0;padding:0;background:#f0f8ff;color:#222}
+header{background:#4CAF50;color:white;padding:15px;text-align:center;font-size:1.8em;font-weight:bold}
+#welcome{font-size:1.2em;margin-top:5px}
+main{padding:20px;max-width:700px;margin:auto}
+h2{margin-top:20px;color:#2e7d32}
+.input-box{background:#f1f8e9;border-radius:10px;padding:15px;margin-bottom:15px;display:flex;flex-direction:column;gap:10px}
+.input-box label{font-weight:bold}
+input,select{padding:8px;border-radius:6px;border:1px solid #ccc;width:100%}
+button{background:#4CAF50;color:white;border:none;padding:10px 15px;border-radius:8px;cursor:pointer;font-size:1em;margin-top:10px}
+button:hover{background:#45a049}
+#resultat,#topTips{margin-top:20px;padding:15px;background:#e8f5e9;border-radius:10px;white-space:pre-line}
+#xpBarContainer{position:fixed;bottom:10px;left:10px;background:#c8e6c9;border-radius:20px;padding:8px;width:260px;box-shadow:0 0 5px rgba(0,0,0,0.2)}
+#xpBar{height:15px;border-radius:15px;width:0%;transition:width .5s,background .5s;background:linear-gradient(90deg,#81c784,#4CAF50)}
+#xpText{text-align:center;font-size:.9em}
+#streakText{text-align:center;font-size:.9em;color:#2e7d32;margin-top:3px}
+#levelUp{display:none;position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:2.5em;background:rgba(255,255,255,0.95);color:#4CAF50;padding:30px 50px;border-radius:15px;text-align:center;box-shadow:0 0 30px rgba(76,175,80,0.6);z-index:2000}
+.badges{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
+.badge{padding:5px 8px;background:#ffeb3b;border-radius:5px;font-weight:bold}
+.confetti-piece{position:fixed;width:8px;height:8px;background:red;opacity:.7;z-index:3000;pointer-events:none;animation:fall 3s linear forwards}
+@keyframes fall{0%{transform:translateY(0)rotate(0)}100%{transform:translateY(100vh)rotate(720deg);opacity:0}}
+#challenges{margin-top:30px;background:#fff;padding:15px;border-radius:10px;box-shadow:0 0 5px rgba(0,0,0,0.2)}
+.challenge{padding:5px 0}
+#factPopup{display:none;position:fixed;bottom:20px;right:20px;width:300px;background:#fff9c4;padding:15px;border-radius:10px;box-shadow:0 0 15px rgba(0,0,0,0.3);z-index:2000}
+#factPopup button{margin-top:10px;background:#4CAF50;color:white;border:none;padding:5px 10px;border-radius:5px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>🌿 CO₂ Regneren<div id="welcome"></div></header>
+<main>
+<div id="loginSection">
+<h2>🔐 Log ind / Opret bruger</h2>
+<input type="text" id="username" placeholder="Brugernavn">
+<input type="password" id="pin" placeholder="4-cifret kode">
+<button id="loginBtn">Log ind / Opret</button>
+</div>
+
+<div id="mainContent" style="display:none;">
+<h2>📝 Udfyld dit forbrug</h2>
+<div class="input-box">
+  <label>Transportmiddel 🚗</label>
+  <select id="biltype">
+    <option value="ingen">Ingen bil</option>
+    <option value="benzin">Benzinbil</option>
+    <option value="diesel">Dieselbil</option>
+    <option value="elbil">Elbil</option>
+    <option value="bus">Bus</option>
+    <option value="tog">Tog</option>
+    <option value="cykel">Cykel</option>
+  </select>
+  <label>Kilometer pr. år</label><input type="number" id="km" placeholder="12000">
+  <label>Elforbrug (kWh/år)</label><input type="number" id="elforbrug" placeholder="3000">
+  <label>Varmeforbrug (kWh/år)</label><input type="number" id="varmeforbrug" placeholder="10000">
+  <label>Kød måltider pr. uge</label><input type="number" id="koed" placeholder="5">
+  <label>Vegetar måltider pr. uge</label><input type="number" id="veg" placeholder="3">
+  <label>Flyrejser pr. år</label><input type="number" id="fly" placeholder="2">
+  <label>Affald pr. uge (kg)</label><input type="number" id="affald" placeholder="10">
+  <label>Plastikforbrug pr. uge (kg)</label><input type="number" id="plastik" placeholder="2">
+  <label>Madspild pr. uge (kg)</label><input type="number" id="madspild" placeholder="1">
+  <label>Tøjforbrug pr. måned</label><input type="number" id="toej" placeholder="3">
+</div>
+<button id="beregn">🌍 Beregn CO₂</button>
+<div id="resultat"></div>
+<div id="topTips"></div>
+<canvas id="co2Chart" width="500" height="250"></canvas>
+<div class="badges" id="badges"></div>
+
+<div id="challenges">
+  <h3>🌟 Daglige CO₂ Challenges <span id="challengeTimer" style="font-size:0.9em;color:#555"></span></h3>
+  <div id="challengeList"></div>
+</div>
+</div>
+
+<div id="xpBarContainer">
+  <div id="xpBar"></div>
+  <div id="xpText">XP: 0 / 100</div>
+  <div id="streakText">🔥 Streak: 0 dage</div>
+</div>
+<div id="levelUp">🎉 LEVEL UP! 🌟</div>
+
+<div id="factPopup"><span id="factText"></span><button onclick="closeFact()">Luk</button></div>
+</main>
+
+<script>
+let users={},currentUser=null,lastCalc=0,chart=null;
+let challenges=[],challengeRotation=15*60*1000,nextRotation=Date.now()+challengeRotation;
+
+// login
+document.getElementById('loginBtn').addEventListener('click',()=>{
+  const u=document.getElementById('username').value.trim();
+  const p=document.getElementById('pin').value.trim();
+  if(!u||p.length!==4){alert("Udfyld brugernavn og 4-cifret kode");return;}
+  if(users[u]){if(users[u].pin!==p){alert("Forkert kode!");return;}currentUser=u;}
+  else{users[u]={pin:p,xp:0,nextXP:100,level:1,badges:[],streak:0,lastStreakTime:0,completedToday:0};currentUser=u;}
+  document.getElementById('welcome').innerText=`Velkommen ${currentUser}! 🌍`;
+  document.getElementById('loginSection').style.display='none';
+  document.getElementById('mainContent').style.display='block';
+  updateXP();generateChallenges();
+});
+
+// beregn
+document.getElementById('beregn').addEventListener('click',()=>{
+  const now=Date.now();
+  if(now-lastCalc<60000){
+    const wait=Math.ceil((60000-(now-lastCalc))/1000);
+    alert(`⏳ Vent ${wait} sekunder før du kan beregne igen.`);
+    return;
+  }
+  lastCalc=now;
+  const val=id=>parseFloat(document.getElementById(id).value)||0;
+  const bil=document.getElementById('biltype').value;
+  const km=val('km'),el=val('elforbrug'),varme=val('varmeforbrug'),koed=val('koed'),veg=val('veg'),fly=val('fly'),affald=val('affald'),plastik=val('plastik'),madspild=val('madspild'),toej=val('toej');
+  let co2Bil=0;
+  if(bil==='benzin')co2Bil=km*0.192;else if(bil==='diesel')co2Bil=km*0.171;else if(bil==='elbil')co2Bil=km*0.04;else if(bil==='bus')co2Bil=km*0.05;else if(bil==='tog')co2Bil=km*0.03;
+  const total=co2Bil+el*0.233+varme*0.185+koed*78+veg*26+fly*250+affald*0.05+plastik*0.1+madspild*5+toej*10;
+  const gennemsnit=4500,pct=((total-gennemsnit)/gennemsnit*100).toFixed(1);
+  document.getElementById('resultat').innerText=`Din udledning: ${total.toFixed(0)} kg/år\n${total>gennemsnit?'⚠️ Over':'✅ Under'} gennemsnittet med ${Math.abs(pct)}%`;
+
+  let tips=[];if(bil!=='elbil'&&bil!=='ingen'&&km>10000)tips.push("Overvej elbil");if(el>4000)tips.push("Spar på strømmen");if(varme>15000)tips.push("Forbedr isolering");if(fly>2)tips.push("Tag toget");if(koed>3)tips.push("Spis mindre kød");
+  document.getElementById('topTips').innerText=tips.length?"💡 Tips:\n- "+tips.join("\n- "):"Godt klaret!";
+
+  updateChart([co2Bil,el,varme,koed,veg,fly,affald,plastik,madspild,toej]);
+  const xpGain=Math.max(10,Math.round((5000-total)/50));
+  let u=users[currentUser];u.xp+=xpGain;
+  if(total<4000&&!u.badges.includes("🌟 Grøn Bruger"))u.badges.push("🌟 Grøn Bruger");
+  if(u.level>=2&&!u.badges.includes("🥇 Nybegynder"))u.badges.push("🥇 Nybegynder");
+  updateXP();
+});
+
+function updateChart(data){
+  const ctx=document.getElementById('co2Chart').getContext('2d');
+  if(chart)chart.destroy();
+  chart=new Chart(ctx,{type:'bar',data:{labels:['Bil','El','Varme','Kød','Veg','Fly','Affald','Plastik','Madspild','Tøj'],
+  datasets:[{label:'CO₂ (kg/år)',data,borderWidth:1}]},
+  options:{scales:{y:{beginAtZero:true}}}});
+}
+
+// XP og streak
+function updateXP(){
+  const u=users[currentUser];
+  let pct=(u.xp/u.nextXP)*100;if(pct>100)pct=100;
+  document.getElementById('xpBar').style.width=pct+'%';
+  document.getElementById('xpText').innerText=`XP: ${Math.floor(u.xp)} / ${u.nextXP}`;
+  document.getElementById('streakText').innerText=`🔥 Streak: ${u.streak} dage`;
+  const b=document.getElementById('badges');b.innerHTML='';u.badges.forEach(bb=>{let d=document.createElement('div');d.className='badge';d.innerText=bb;b.appendChild(d);});
+  if(u.xp>=u.nextXP){u.level++;u.xp=0;u.nextXP*=2;document.getElementById('levelUp').style.display='block';spawnConfetti(100);setTimeout(()=>{document.getElementById('levelUp').style.display='none';},3000);}
+}
+
+// challenges
+function generateChallenges(){
+  const all=["🚲 Cykle i stedet for at køre bil","🥩 Spring et kød-måltid over","♻️ Genbrug 5 ting","💡 Sluk lyset i rum du ikke bruger","🚿 Tag kortere bad","👕 Køb ikke nyt tøj i dag","🛒 Køb lokalt","🔥 Skru ned for varmen med 1°"];
+  challenges=[];for(let i=0;i<3;i++)challenges.push(all.splice(Math.floor(Math.random()*all.length),1)[0]);
+  const list=document.getElementById('challengeList');list.innerHTML='';
+  challenges.forEach(ch=>{
+    const div=document.createElement('div');div.className='challenge';
+    const btn=document.createElement('button');btn.textContent='✅ Klar';btn.onclick=()=>completeChallenge(ch,div,btn);
+    div.innerHTML=`${ch} `;div.appendChild(btn);list.appendChild(div);
+  });
+}
+function completeChallenge(ch,div,btn){
+  const u=users[currentUser];if(btn.disabled)return;btn.disabled=true;btn.textContent='✔ Fuldført';u.completedToday++;
+  u.xp+=20;updateXP();
+  if(u.completedToday>=2){const now=Date.now();
+    if(now-u.lastStreakTime>24*60*60*1000){u.streak=1;}else{u.streak++;}
+    u.lastStreakTime=now;u.completedToday=0;updateXP();alert("🔥 Du fik en streak! "+u.streak+" dage!");}
+}
+
+setInterval(()=>{
+  let now=Date.now(),rem=nextRotation-now;
+  if(rem<=0){generateChallenges();nextRotation=Date.now()+challengeRotation;rem=challengeRotation;}
+  let m=Math.floor(rem/60000),s=Math.floor((rem%60000)/1000);
+  document.getElementById('challengeTimer').innerText=`– Roterer om ${m}m ${s}s`;
+},1000);
+
+// fakta popup
+const facts=["🌱 Mindre bilkørsel = mindre CO₂","🥩 Mindre kød mindsker CO₂","🚲 Brug cykel i stedet for bil","♻️ Genbrug sparer energi"];
+setInterval(()=>showFact(facts[Math.floor(Math.random()*facts.length)]),60000);
+function showFact(t){document.getElementById('factText').innerText=t;document.getElementById('factPopup').style.display='block';}
+function closeFact(){document.getElementById('factPopup').style.display='none';}
+function spawnConfetti(n){for(let i=0;i<n;i++){let c=document.createElement('div');c.className='confetti-piece';c.style.background=`hsl(${Math.random()*360},70%,50%)`;c.style.left=Math.random()*window.innerWidth+'px';c.style.top='-10px';c.style.width=Math.random()*8+4+'px';c.style.height=c.style.width;document.body.appendChild(c);setTimeout(()=>c.remove(),3000);}}
+</script>
+</body>
+</html>
